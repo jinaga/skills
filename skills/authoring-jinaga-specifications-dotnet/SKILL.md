@@ -3,14 +3,16 @@ name: authoring-jinaga-specifications-dotnet
 description: >
   Use when writing or editing a Jinaga.NET specification in C# — querying
   facts, projecting fields, filtering to the current value of a mutable
-  property, or wiring a specification to `j.Query()` / `j.Watch()`.
+  property, or wiring a specification to `j.Query()`, `j.Watch()` or
+  `j.Subscribe()`.
 ---
 
 # Authoring Jinaga specifications in .NET
 
 Specifications are declarative queries over the fact graph, built with
-`Given<T>.Match(...)` and run with `j.Query()` (one-shot) or `j.Watch()`
-(live). Design the specification in Factual first
+`Given<T>.Match(...)` and run with `j.Query()` (one-shot), `j.Watch()` or
+`j.Subscribe()` (live; `integrating-jinaga-reactive-viewmodels-dotnet` says
+which). Design the specification in Factual first
 (`authoring-factual-specifications`): the rules there, such as explicit
 labels and no field comparisons, are what this C# must express. Calling
 `ToString()` on a specification prints its Factual, which is the quickest
@@ -141,8 +143,8 @@ Given<Project>.Match((project, facts) =>
 - **`IEnumerable<T>`** holds the collection's contents when the result is
   read. Use it with `j.Query()`.
 - **`IObservableCollection<T>`** keeps receiving additions and removals
-  under `j.Watch()`. Use it when a live view must show changes *inside* a
-  row, such as a new assignment on a task already on screen
+  under `j.Watch()` and `j.Subscribe()`. It is in `Jinaga.Observers`. Use it
+  when a live view must show changes *inside* a row, such as a new assignment on a task already on screen
   (`integrating-jinaga-reactive-viewmodels-dotnet`). Wrap the nested query
   in `facts.Observable(...)`:
   `facts.Observable(facts.OfType<TaskAssignment>(a => a.task == task))`.
@@ -156,7 +158,8 @@ edits are unmerged. The code that reads it chooses what to display, and
 the fork stays visible to whoever resolves it.
 
 Prefer one specification that projects everything a view needs over several
-separate queries. Each `j.Query()` or `j.Watch()` call is its own round trip.
+separate queries. Each call is its own round trip, and each `j.Subscribe()`
+holds its own feeds open.
 
 ## Sort, count, and compare values after the query
 

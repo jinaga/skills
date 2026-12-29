@@ -35,9 +35,8 @@ public static class JinagaConfig
 ```
 
 The parameterless methods return the rules as Factual text, which is what
-`dotnet jinaga` reads (below). The builder overloads are what the
-application and the tests pass to the client, so all three use one
-definition.
+`dotnet jinaga` reads (below). The builder overloads are what the tests
+enforce, so the tests and the replicator use one definition.
 
 ## Authorization: deny by default
 
@@ -122,21 +121,16 @@ application runs, so each screen's query is covered by exactly the rule
 written for it. A user who should see only their own assignments gets a
 specification that starts from their `User` and nothing broader.
 
-## Enforce on the client and at the replicator
+`.With(...)` takes a specification of `User`, so declare a relation used
+there as `IQueryable<User>`, as `MemberUsers` is above.
 
-Give the client the same rules, so a write the replicator would refuse is
-refused when it is saved:
+## Enforce at the replicator
 
-```csharp
-var j = JinagaClient.Create(options =>
-{
-    options.HttpEndpoint = new Uri(settings.ReplicatorUrl);
-    options.AuthorizationRules = AuthorizationRules.Build(JinagaConfig.Authorization);
-});
-```
-
-`await j.Fact(...)` then throws `AuthorizationException` for a refused
-fact.
+The replicator holds the rules and decides every write and read. The client
+is not given them. It saves a fact on the device first and sends it later, so
+the application offers only what the rules allow: show "Add member" to the
+project's creator, and to nobody else. `testing-jinaga-dotnet` enforces the
+authorization rules in unit tests.
 
 Distribution decisions come in two kinds:
 
