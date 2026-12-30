@@ -46,11 +46,12 @@ thing a developer reaches for before any code exists.
 
 | Skill | Fires on | Core content |
 |---|---|---|
-| `authoring-jinaga-facts-dotnet` | "Define this fact type in C#", "add a property to this record" | `record`, never `class`; `[FactType]` dotted naming; predecessors as constructor parameters; the mutable-value-via-successor-fact (`prior`) pattern; disambiguating anchor facts; encapsulating relations on framework types via `Relation<T>` extension members |
+| `authoring-jinaga-facts-dotnet` | "Define this fact type in C#", "add a property to this record" | `record`, never `class`; `[FactType]` dotted naming; predecessors as constructor parameters; the mutable-value-via-successor-fact (`prior`) pattern; disambiguating anchor facts; encapsulating relations with `Relation.Define`, on framework types via extension members |
 | `authoring-jinaga-specifications-dotnet` | "Write a query in C#", "project this data" | `Given<T>.Match(...)` syntax; `Successors().OfType<T>(...)`; `WhereCurrent(next => next.prior)`; the hard limit that specifications only project and filter by relationship — sorting, counting, and grouping happen after materialization |
-| `authoring-authorization-distribution-dotnet` | "Who can create/read this", "deploy the rules" | `JinagaConfig` holding `AuthorizationRules` and `DistributionRules`; deny by default, rules for one type combine as OR; memberships as relations and conditions; same-owner links; sharing the specifications the app runs; enforcing on the client and deploying with `dotnet jinaga` |
-| `testing-jinaga-dotnet` | "Write a test for this fact, spec, or rule" | `JinagaTest.Create()`; a `GivenXxx` test-data-builder convention; testing concurrent edits and their resolution; testing rules with the rules on (`User`, `Authorization`, `Distribution`, `InitialState`); replaying the example story; waiting for a watch to settle deterministically instead of `Task.Delay` |
-| `integrating-jinaga-reactive-viewmodels-dotnet` | "Build a view model for this spec", "bind this to XAML" | Reactive collections populated from `j.Watch()`; live changes inside a row via `IObservableCollection<T>`; marshaling callbacks to the UI thread; disposal; a design-first workflow (sketch the model, visualize it, then implement) |
+| `authoring-authorization-distribution-dotnet` | "Who can create/read this", "deploy the rules" | `JinagaConfig` holding `AuthorizationRules` and `DistributionRules`; deny by default, rules for one type combine as OR; memberships as relations and conditions; same-owner links; sharing the specifications the app runs; enforcing at the replicator and deploying with `dotnet jinaga` |
+| `testing-jinaga-dotnet` | "Write a test for this fact, spec, or rule" | `JinagaTest.Create()`; a `GivenXxx` test-data-builder convention; testing concurrent edits and their resolution; testing authorization with the rules on (`User`, `Authorization`, `InitialState`); testing who may read against a replicator; replaying the example story; waiting for a view model to settle instead of `Task.Delay`; scripting an `IObserver` to test each loading state |
+| `integrating-jinaga-reactive-viewmodels-dotnet` | "Build a view model for this spec", "bind this to XAML", "this list flickers", "make this work offline" | Local-first screens: blank, then local rows, then an indicator only when there is nothing to show; `Cached` and `Loaded` as rows, loading, empty and failure, each bound on its own; `Subscribe` vs. `Watch`; writes through `j.Fact` alone; the SQLite store; live changes inside a row; a design-first workflow (sketch the model, visualize it, then implement) |
+| `storing-content-with-facts-dotnet` | "Attach a file", "show an image" | A fact names a file by its hash; content rules; saving then uploading; reading by proof; showing files local-first |
 
 ### TypeScript track
 
@@ -62,7 +63,8 @@ thing a developer reaches for before any code exists.
 | `testing-jinaga-typescript` | "Write a test for this fact / spec / rule" | `JinagaTest.create(...)`; asserting authorization refusals and both kinds of distribution decision; comparing facts by `Jinaga.hash()`, never by reference; reconstruction tests that rebuild the key rather than reuse the seed instance |
 | `integrating-jinaga-react` | "Wire this into a component", "build a hook for this spec" | `useSpecification`'s result shape (`data`/`loading`/`failure`); why `data !== null`, not `!loading`, is the settled signal; distribution decisions as the empty state; writes via `j.fact()` |
 
-Both tracks have the same five skills. Authorization and distribution rules
+Both tracks have the same five skills, and .NET has one more
+for files. Authorization and distribution rules
 matter as soon as an app syncs through a replicator, whatever its language
 or UI.
 
@@ -75,16 +77,16 @@ just be another rule nobody asked for.
 One deliberate exception to "every skill here is Jinaga-specific":
 `assisticant-view-models` covers [Assisticant](https://github.com/michaellperry/Assisticant),
 a general-purpose reactive data-binding library with nothing Jinaga-specific
-in it — `Observable<T>`, `ObservableList<T>`, computed properties without
-`INotifyPropertyChanged`, `ViewModelLocatorBase`, WPF validation. It's here
-because `integrating-jinaga-reactive-viewmodels-dotnet` assumes it as the
-binding layer underneath a Jinaga.NET reactive view model, and a developer
-following that skill needs Assisticant's own patterns to finish the job.
-Content is carried over as-is; it doesn't get the same "verified against
-the real package" treatment the Jinaga-specific skills do, since it isn't
-graded by this repo's eval harness and isn't the thing this repo is about —
-treat it as a convenience for readers already committed to Assisticant, not
-as an endorsement to reach for over some other binding layer.
+in it — `[Observable]`, `[Computed]` and `[Command]` source generators over
+`Observable<T>` and `ObservableList<T>`, `ViewModelLocatorBase`, WPF
+validation. It's here because a Jinaga.NET view model is mostly derived
+state, which Assisticant tracks without being told, and
+`integrating-jinaga-reactive-viewmodels-dotnet` has a `LiveList<TRow>` for it.
+That skill's main examples use CommunityToolkit.Mvvm, and either works. The
+generator pages were compiled and tested against Assisticant; the older
+hand-written WPF pages were carried over as they were. Treat the skill as a
+convenience for readers committed to Assisticant, not as an endorsement to
+reach for it over some other binding layer.
 
 ## Principles
 

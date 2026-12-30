@@ -112,12 +112,13 @@ A task is live if it has no `TaskDeletion`, or has one that itself has a
 ## Encapsulate relations on the fact type
 
 Rather than repeating a query fragment everywhere it's needed, define it once
-as a `Relation<T>` on the fact type it starts from:
+with `Relation.Define` on the fact type it starts from. Declare it as
+`IQueryable<T>`, which specifications and rules both accept:
 
 ```csharp
 public record Task(Project project, DateTime createdAt)
 {
-    public Relation<TaskAssignment> Assignments => Relation.Define(_ =>
+    public IQueryable<TaskAssignment> Assignments => Relation.Define(_ =>
         this.Successors().OfType<TaskAssignment>(a => a.task));
 }
 ```
@@ -143,7 +144,7 @@ public static class UserExtensions
 {
     extension(User user)
     {
-        public Relation<Project> Projects => Relation.Define(_ =>
+        public IQueryable<Project> Projects => Relation.Define(_ =>
             user.Successors().OfType<Project>(p => p.creator));
     }
 }

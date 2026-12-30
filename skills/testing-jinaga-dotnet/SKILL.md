@@ -4,7 +4,7 @@ description: >
   Use when writing or editing a test for a Jinaga.NET fact type, specification,
   authorization or distribution rule, or view model — setting up test data,
   testing concurrent edits, proving who may create or read a fact, or waiting
-  for a `j.Watch()` subscription to settle.
+  for an observer to settle.
 ---
 
 # Testing Jinaga.NET
@@ -78,8 +78,8 @@ second root alongside `titleA`, and three titles would be current, not two.
 
 ## Test the rules with the rules on
 
-`JinagaTest.Create` takes the same rule builders the application uses. With
-them set, the test client decides what a replicator would decide:
+`JinagaTest.Create` takes the authorization builder from `JinagaConfig`. With
+it set, the test client decides who may create a fact, as a replicator would:
 
 ```csharp
 private static JinagaClient As(User user, params object[] alreadyHappened) =>
@@ -87,7 +87,6 @@ private static JinagaClient As(User user, params object[] alreadyHappened) =>
     {
         options.User = user;
         options.Authorization = JinagaConfig.Authorization;
-        options.Distribution = JinagaConfig.Distribution;
         options.InitialState = alreadyHappened.ToImmutableList();
     });
 ```
@@ -99,7 +98,7 @@ private static JinagaClient As(User user, params object[] alreadyHappened) =>
   instead of first proving who was allowed to remove them.
 
 Assert both sides of every rule, the decision the rule allows and one it
-refuses:
+refuses. `AuthorizationException` is in `Jinaga.Authorization`:
 
 ```csharp
 [Fact]
@@ -111,13 +110,25 @@ public async Task ARemovedMemberCannotComment()
     await Assert.ThrowsAsync<AuthorizationException>(() =>
         j.Fact(new TaskComment(task, "Still here?", DateTime.UtcNow)));
 }
+```
 
-[Fact]
+### Test who may read against a replicator
+
+Distribution rules are the replicator's to enforce, so prove them there. Run
+one in a container with the policy the application deploys
+(`dotnet jinaga print policy <assembly>`), log in as each user, and skip these
+tests when it isn't running:
+
+```csharp
+[ReplicatorFact]
 public async Task AStrangerReadsNoTasks()
 {
-    var j = As(stranger, project, task);
+    var owner = await LogIn("owner");
+    var stranger = await LogIn("stranger");
+    var project = await GivenProjectWithTask(owner);
+    await owner.Push();
 
-    var (tasks, diagnostics) = await j.QueryWithDiagnostics(ProjectSpecifications.Tasks, project);
+    var (tasks, diagnostics) = await stranger.QueryWithDiagnostics(ProjectSpecifications.Tasks, project);
 
     Assert.Empty(tasks);
     Assert.Contains(diagnostics, d => d.Code == DistributionDenialCode.PrincipalExcluded);
@@ -125,9 +136,9 @@ public async Task AStrangerReadsNoTasks()
 ```
 
 A specification that no rule shares, or that is narrower than the rule
-sharing it, makes `j.Query` throw `DistributionDeniedException`. Test each
-screen's specification under the user who will run it, so a missing share
-fails here rather than at the replicator.
+sharing it, makes `j.Query` throw `DistributionDeniedException`. Run each
+screen's specification here under the user who will see that screen, so a
+missing share fails in a test.
 
 ### Replay the example story
 
@@ -159,18 +170,56 @@ public async Task EveryDecisionInTheStoryIsAllowed()
 This proves every legitimate decision is allowed; the refusal tests prove
 the boundaries. The same list seeds specification tests and demo data.
 
-## Wait for a watch to settle, don't sleep for it
+## Wait for a view model to settle, don't sleep for it
 
-A view model built on `j.Watch()` populates asynchronously. Rather than
-`await Task.Delay(...)` and hoping it was long enough, expose a way to await
-the initial load explicitly (an `IObserver`-backed `Loaded()` method on the
-view model, or an equivalent completion signal), and await that in the test:
+A view model over an observer populates asynchronously. Expose a `Loaded`
+task from it (`LiveList.Loaded` in
+`integrating-jinaga-reactive-viewmodels-dotnet`, or the observer's own), and
+await that:
 
 ```csharp
-using var viewModel = await CreateAndLoadViewModel(j, task); // awaits Loaded()
-Assert.Equal("Draft outline", viewModel.Title);
+using var viewModel = new TaskListViewModel(j, project, action => action());
+await viewModel.Tasks.Loaded;
+Assert.Equal("Draft outline", viewModel.Tasks.Rows.Single().Title);
 ```
 
 A test that sleeps for a fixed duration instead is both slower than
-necessary when the watch settles quickly, and flaky on a slower machine when
-it doesn't.
+necessary when the observer settles quickly, and flaky on a slower machine
+when it doesn't.
+
+## Test what the user sees while it loads
+
+`JinagaTest` answers too quickly to show the states in between. Script an
+`IObserver`, and assert what is on screen after each step:
+
+```csharp
+private sealed class ScriptedObserver : IObserver
+{
+    public TaskCompletionSource<bool> CachedSource { get; } = new();
+    public TaskCompletionSource LoadedSource { get; } = new();
+    public Task<bool> Cached => CachedSource.Task;
+    public Task Loaded => LoadedSource.Task;
+    public Task Refresh(CancellationToken? cancellationToken = null) => Task.CompletedTask;
+    public void Stop() { }
+}
+```
+
+Cover the cases that flicker when they are wrong:
+
+- Before `Cached` completes, nothing is shown.
+- `Cached` is `true`: the rows or the empty state appear, never an indicator.
+- `Cached` is `false` with no rows: the indicator, and no empty state.
+- `Loaded` faults: the rows stay, beside the failure.
+
+xUnit runs continuations on a context of its own. Clear it around each
+completion, so that the view model has finished before you assert:
+
+```csharp
+private static void Complete(Action complete)
+{
+    var context = SynchronizationContext.Current;
+    SynchronizationContext.SetSynchronizationContext(null);
+    try { complete(); }
+    finally { SynchronizationContext.SetSynchronizationContext(context); }
+}
+```

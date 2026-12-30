@@ -1,6 +1,34 @@
 # Computed Properties
 
-Computed properties in Assisticant automatically track dependencies and update when they change. No need to manually implement `INotifyPropertyChanged` or call `OnPropertyChanged`.
+Derive a value with a `[Computed]` method. The generated property's name leaves
+out the `Compute` prefix:
+
+```csharp
+[Observable] public partial string? FirstName { get; set; }
+[Observable] public partial string? LastName { get; set; }
+
+[Computed] private string ComputeFullName() => $"{FirstName} {LastName}".Trim();
+[Computed] private bool ComputeHasName() => FullName != "";
+```
+
+- **`FullName` updates when anything it read changes**: observables, lists, other
+  computed properties, and the same in any other object.
+- **It is evaluated when it is read**, and only again after a change.
+- **Keep it pure.** Don't set anything, start anything, or save anything in it.
+- **Keep it synchronous.** Dependencies are recorded per thread, so whatever is
+  read after an `await` would be missed.
+- **It can't see what isn't observable.** The time, a file, or an ordinary field
+  that changes later will not update it.
+- **For a bound view**, the class has `[NotifyPropertyChanged]`.
+
+Name the property yourself with `[Computed("FullName")]`. For a derived list, see
+[collections.md](collections.md).
+
+## Ordinary properties
+
+Wrapped in WPF's proxy, an ordinary property that reads observables updates in
+the view without an attribute. The examples below are written that way. On MAUI,
+write each one as a `[Computed]` method.
 
 ## Basic Pattern
 
@@ -102,8 +130,8 @@ public class OrderViewModel
 
 ## Performance
 
-- Computed properties are evaluated lazily (only when accessed)
-- Results are cached until dependencies change
+- `[Computed]` properties, and properties the WPF proxy wraps, are evaluated when they are read, and cached until a dependency changes
+- An ordinary property read directly from C# is evaluated every time
 - Only recomputes when a tracked dependency actually changes
 - No manual invalidation needed
 
@@ -114,7 +142,10 @@ public class OrderViewModel
 - **Automatic tracking**: Dependencies are tracked automatically - no manual registration needed
 - **Nested dependencies**: Can depend on other computed properties
 
-## Computed Collections: `ComputedList<T>`
+## `ComputedList<T>`
+
+This is the hand-written form of a derived list. With the generators, use a
+`[Computed]` method that returns `IEnumerable<T>` instead.
 
 A property computed with `.Sum()`, `.Where()`, or similar LINQ over an
 `ObservableList<T>` (as in [Dependencies](#dependencies) above) is fine for

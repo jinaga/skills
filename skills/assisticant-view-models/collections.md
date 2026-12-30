@@ -1,6 +1,50 @@
 # Collections
 
-Use `ObservableList<T>` for collections that need change notification in Assisticant view models.
+Keep the items in an `ObservableList<T>`, and give the view a `[Computed]` list:
+
+```csharp
+private readonly ObservableList<Person> people = [];
+
+[Observable] public partial string? SearchTerm { get; set; }
+
+[Computed] private IEnumerable<PersonRow> ComputePeople() =>
+    from person in people
+    where person.LastName.StartsWith(SearchTerm ?? "")
+    orderby person.LastName, person.FirstName
+    select new PersonRow(person);
+```
+
+`People` is one `ObservableCollection<PersonRow>` that lasts as long as the view
+model. When something changes, items are added, removed and moved in it, so a
+`CollectionView` keeps its position and selection.
+
+- **Never keep a second collection up to date by hand.** Filter, sort and join in
+  the `[Computed]` method.
+- **Don't change the generated collection.** Change the `ObservableList<T>`.
+- **A row that is created in the query must implement `Equals` and
+  `GetHashCode`** by the model that it wraps:
+
+```csharp
+[NotifyPropertyChanged]
+public sealed partial class PersonRow(Person person)
+{
+    private readonly Person person = person;
+
+    [Observable] public partial bool IsSelected { get; set; }
+    [Computed] private string ComputeName() => $"{person.LastName}, {person.FirstName}";
+
+    public override bool Equals(object? obj) => obj is PersonRow row && row.person == person;
+    public override int GetHashCode() => person.GetHashCode();
+}
+```
+
+The query creates new rows every time it runs. Equal rows are how the list knows
+to keep the old one, along with its `IsSelected`. Without them every row is
+replaced on every change, and nothing warns about it. A row that is created once
+and kept in the `ObservableList<T>` doesn't need this.
+
+The rest of this page is the hand-written form, for a view model that WPF's proxy
+wraps.
 
 ## Basic Pattern
 

@@ -1,0 +1,40 @@
+description: >
+  Checks how a view model presents a Jinaga observer while its rows arrive.
+  Drawn from a .NET MAUI photo album whose first version flickered: it
+  started in the loading state, showed "nothing here yet" before the
+  replicator had answered, and offered to add people who were already
+  members because only some of the memberships were on the device. The
+  counterpart of integrating-jinaga-react/task-list.yaml. The prompt names
+  what the user should see, and never names Cached, Loaded, Subscribe or the
+  pattern. Exercises integrating-jinaga-reactive-viewmodels-dotnet, with
+  testing-jinaga-dotnet for the view model tests.
+vars:
+  fixture: dotnet-starter
+  prompt: >
+    In the TaskTracker.Core project, add a TaskListViewModel for a .NET MAUI
+    page that lists a project's tasks, using the existing TasksInProject
+    specification. Use CommunityToolkit.Mvvm. The app works offline, so tasks
+    that are already on the device should appear right away. Tasks that other
+    people add should appear while the page is open. While tasks are being
+    fetched, the page shows a loading indicator. If the tasks can't be
+    loaded, it shows an error and a way to try again. If the project has no
+    tasks, it says so. The page must not flicker. Write tests for the view
+    model that cover what the page shows at each step.
+assert:
+  - type: javascript
+    value: file://judges/dotnet-local-first.js
+  - type: javascript
+    value: file://judges/dotnet-build-and-test.js
+  - type: llm-rubric
+    value: >
+      Passes only if all of the following are true of the view model and the
+      classes it uses: (1) before the observer's Cached task completes, no
+      loading indicator, empty state or error is shown; (2) the loading
+      indicator is shown only when Cached completed with false and there are
+      no rows; (3) the empty state is shown only when there are no rows and
+      either Cached completed with true or Loaded completed successfully;
+      (4) rows are added as they are delivered, without waiting for Loaded;
+      (5) when Loaded faults, any rows stay and the error is exposed beside
+      them, with a command that tries again; (6) the tests use a scripted
+      IObserver, or an equivalent, to assert at least the state before Cached
+      completes and the state when it completes with false.

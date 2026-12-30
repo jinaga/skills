@@ -1,5 +1,7 @@
 # ViewModelLocator
 
+WPF only. A MAUI page gets its view model from its constructor.
+
 Use `ViewModelLocatorBase` to manage view model lifecycle and ensure view models are recreated when their dependencies change.
 
 ## Basic Pattern
