@@ -15,7 +15,9 @@ Jinaga is local-first. An observer reads the facts on this device, delivers
 them, and only then asks the replicator. The view model's job is to show
 that sequence honestly: what is here appears at once, and the user is told
 about the network only when it matters. The examples use
-CommunityToolkit.Mvvm; any binding layer works the same way.
+CommunityToolkit.Mvvm; any binding layer works the same way. Follow the one
+that the application already has. [With Assisticant](#with-assisticant) shows
+the differences for that one.
 
 ## Four independent things to show
 
@@ -200,9 +202,51 @@ facts (a completion, a departure): project those decisions as observable
 collections, and the row updates when one arrives.
 
 Derive everything else. Sort, filter and count in a computed property over
-`Rows`, not in a second collection kept up to date by hand. With Assisticant,
-that is a `ComputedList<T>`; see
-[computed-properties.md](../assisticant-view-models/computed-properties.md).
+`Rows`, not in a second collection kept up to date by hand.
+
+## With Assisticant
+
+Assisticant discovers what each property depends on, so a row needs no
+`OnPropertyChanged`, and conclusions drawn from several lists stay current by
+themselves. Its rules are in `assisticant-view-models`. Copy the `LiveList` in
+[live-list-assisticant.md](live-list-assisticant.md); the table and the XAML
+above don't change.
+
+```csharp
+[NotifyPropertyChanged]
+public sealed partial class TaskRow
+{
+    private readonly ObservableList<string> titles = [];
+
+    public TaskRow(TaskCard card, Action<Action> onUiThread)
+    {
+        card.titles.OnAdded((TaskTitle title) =>
+        {
+            onUiThread(() => titles.Add(title.value));
+            return () => onUiThread(() => titles.Remove(title.value));
+        });
+    }
+
+    [Computed] private string ComputeTitle() => string.Join(" / ", titles.Order());
+}
+```
+
+In the view model, sort, filter and conclude in `[Computed]` methods, and write
+facts in `[Command]` methods:
+
+```csharp
+[Computed] private IEnumerable<TaskRow> ComputeSortedTasks() => Tasks.Rows.OrderBy(row => row.Title);
+
+[Computed] private IEnumerable<Person> ComputePeopleToAdd() =>
+    Members.HasLoaded ? everyone.Except(Members.Rows) : [];
+
+[Command] private Task AddMember(Person person) =>
+    j.Fact(new Member(project, person.User));
+```
+
+A command that saves a fact finishes quickly, because the fact is saved on this
+device. Don't bind an indicator to its `IsRunning`. Do that, and offer a cancel
+button, for work that has to wait for the network, such as sending a file.
 
 ## Handlers are quick, and touch the UI on its thread
 

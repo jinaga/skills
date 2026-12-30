@@ -1,0 +1,38 @@
+description: >
+  Checks how a view model declares a command that waits for the network, takes
+  a parameter and can be canceled. Drawn from converting a .NET MAUI photo
+  album to Assisticant: hand-kept busy flags and manual CanExecute
+  notifications were what the conversion removed, and `async void` was what
+  the generator had to warn about. The prompt names Assisticant and what the
+  user should see, and never names an attribute, a token or a command
+  property. Exercises assisticant-view-models.
+vars:
+  fixture: dotnet-starter
+  prompt: >
+    In the TaskTracker.Core project, add an AttachFileViewModel for a .NET MAUI
+    page, using Assisticant and its source generators. The page sends files to
+    a server through an IFileSender interface, which you should also add; the
+    sending can take minutes. Each file on the page has its own Send button
+    that passes its path. While a file is being sent, the Send buttons are
+    disabled, the page says that it is sending, and a Cancel button is enabled.
+    The Send buttons are also disabled until the user has accepted the terms,
+    which is a check box. If sending fails, or times out, the page shows why.
+    If the user cancels, it doesn't show an error. Afterward, the user can send
+    again. Write tests for the view model that cover each of these.
+assert:
+  - type: javascript
+    value: file://judges/dotnet-assisticant.js
+  - type: javascript
+    value: file://judges/dotnet-build-and-test.js
+  - type: llm-rubric
+    value: >
+      Passes only if all of the following are true of the view model: (1) one
+      [Command] method returns Task and takes the path and a CancellationToken,
+      and the token is passed on to the sender; (2) whether a file is being
+      sent is read from the command's IsRunning, not from a separate flag that
+      the method sets; (3) the terms check box is an [Observable] property, and
+      a condition named after the command reads it; (4) an exception is caught
+      in the method and shown through an [Observable] property; (5) a timeout,
+      which arrives as an OperationCanceledException without the user having
+      canceled, is shown as a failure, and a cancellation by the user is not;
+      (6) the tests cover sending, canceling, failing, and sending again.

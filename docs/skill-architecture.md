@@ -77,16 +77,16 @@ just be another rule nobody asked for.
 One deliberate exception to "every skill here is Jinaga-specific":
 `assisticant-view-models` covers [Assisticant](https://github.com/michaellperry/Assisticant),
 a general-purpose reactive data-binding library with nothing Jinaga-specific
-in it — `Observable<T>`, `ObservableList<T>`, computed properties without
-`INotifyPropertyChanged`, `ViewModelLocatorBase`, WPF validation. It's here
-because `integrating-jinaga-reactive-viewmodels-dotnet` assumes it as the
-binding layer underneath a Jinaga.NET reactive view model, and a developer
-following that skill needs Assisticant's own patterns to finish the job.
-Content is carried over as-is; it doesn't get the same "verified against
-the real package" treatment the Jinaga-specific skills do, since it isn't
-graded by this repo's eval harness and isn't the thing this repo is about —
-treat it as a convenience for readers already committed to Assisticant, not
-as an endorsement to reach for over some other binding layer.
+in it — `[Observable]`, `[Computed]` and `[Command]` source generators over
+`Observable<T>` and `ObservableList<T>`, `ViewModelLocatorBase`, WPF
+validation. It's here because a Jinaga.NET view model is mostly derived
+state, which Assisticant tracks without being told, and
+`integrating-jinaga-reactive-viewmodels-dotnet` has a `LiveList<TRow>` for it.
+That skill's main examples use CommunityToolkit.Mvvm, and either works. The
+generator pages were compiled and tested against Assisticant; the older
+hand-written WPF pages were carried over as they were. Treat the skill as a
+convenience for readers committed to Assisticant, not as an endorsement to
+reach for it over some other binding layer.
 
 ## Principles
 
